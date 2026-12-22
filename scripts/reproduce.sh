@@ -33,6 +33,11 @@ uv run python scripts/run_model_03_sweep.py
 echo "== model_02/04 (tree circuits): TreeSurrogate chi sweep (~2 min, pure torch) =="
 uv run python scripts/run_tree_models_sweep.py
 
+echo "== Addendum 2: one surrogate for every circuit, and how it scales =="
+uv run python scripts/run_battery.py
+uv run python scripts/run_scaling.py
+uv run python scripts/plot_scaling.py
+
 echo "== Lint =="
 uv run ruff check .
 uv run ruff format --check .

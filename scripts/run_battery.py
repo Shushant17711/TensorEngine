@@ -53,7 +53,9 @@ def zz_task(seed, n=4, per_split=80, gap=0.3):
     """The paper's construction: label by a random circuit of the same family, drop unclear points."""
     g = torch.Generator().manual_seed(10_000 + seed)
     teacher = 2 * torch.pi * torch.rand(shape_6b(n), generator=g, dtype=torch.float64)
-    f = GeneralSurrogate(zz_entangling_circuit, n, None, teacher, torch.zeros(n, dtype=torch.float64))
+    f = GeneralSurrogate(
+        zz_entangling_circuit, n, None, teacher, torch.zeros(n, dtype=torch.float64)
+    )
     x = 2 * torch.pi * torch.rand((6000, n), generator=g, dtype=torch.float64)
     with torch.no_grad():
         out = f(teacher, x)
@@ -72,10 +74,26 @@ BATTERY = {
     "1 variational chain": (vqc_circuit, 4, (2, 4), parity, "parity", 0.2, 100),
     "2 QCNN": (qcnn_circuit, 8, (15,), breast_cancer, "breast cancer", 0.2, 60),
     "3 MPS classifier": (mps_classifier_circuit, 4, (3, 6), iris, "Iris", 0.2, 50),
-    "4 tree classifier": (ttn_classifier_circuit, 8, (7, 6), breast_cancer, "breast cancer", 0.2, 60),
+    "4 tree classifier": (
+        ttn_classifier_circuit,
+        8,
+        (7, 6),
+        breast_cancer,
+        "breast cancer",
+        0.2,
+        60,
+    ),
     "5 circuit-centric": (circuit_centric_circuit, 4, (2, 4, 3), iris, "Iris", 0.2, 60),
     "6 ZZ feature map": (zz_feature_map_circuit, 4, (8,), iris, "Iris", 0.2, 60),
-    "6b ZZ map, entangling readout": (zz_entangling_circuit, 4, shape_6b(4), zz_task, "the paper's own", 0.1, 200),
+    "6b ZZ map, entangling readout": (
+        zz_entangling_circuit,
+        4,
+        shape_6b(4),
+        zz_task,
+        "the paper's own",
+        0.1,
+        200,
+    ),
 }
 
 
@@ -85,20 +103,31 @@ def accuracy(pred, y) -> float:
 
 def run_seed(circuit, n, shape, data, lr, epochs, seed) -> dict:
     xtr, ytr, xte, yte = (torch.as_tensor(np.asarray(a), dtype=torch.float64) for a in data(seed))
-    init = 2 * torch.pi * torch.rand(shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
+    init = (
+        2
+        * torch.pi
+        * torch.rand(shape, generator=torch.Generator().manual_seed(seed), dtype=torch.float64)
+    )
     row = {"seed": seed, "chi": {}}
     chis = [2**i for i in range(n // 2 + 1)]
     assert chis[-1] == max_useful_chi(n)
     for chi in [None, *chis]:
         model = GeneralSurrogate(circuit, n, chi, init, xtr[0])
-        fit = model.fit(init, lambda w, m=model: torch.mean((m(w, xtr) - ytr) ** 2), lr=lr, epochs=epochs)
+        fit = model.fit(
+            init, lambda w, m=model: torch.mean((m(w, xtr) - ytr) ** 2), lr=lr, epochs=epochs
+        )
         with torch.no_grad():
-            score = {"train": accuracy(model(fit["weights"], xtr), ytr), "test": accuracy(model(fit["weights"], xte), yte)}
+            score = {
+                "train": accuracy(model(fit["weights"], xtr), ytr),
+                "test": accuracy(model(fit["weights"], xte), yte),
+            }
         if chi is None:
             row["reference"] = score
         else:
             row["chi"][chi] = score
-    row["chi_star"] = next(c for c in chis if row["chi"][c]["train"] >= row["reference"]["train"] - TOLERANCE - 1e-9)
+    row["chi_star"] = next(
+        c for c in chis if row["chi"][c]["train"] >= row["reference"]["train"] - TOLERANCE - 1e-9
+    )
     for name, clf in (("logistic", LogisticRegression(max_iter=5000)), ("rbf_svm", SVC())):
         clf.fit(xtr, ytr)
         row[name] = {"train": float(clf.score(xtr, ytr)), "test": float(clf.score(xte, yte))}
@@ -124,9 +153,6 @@ def main() -> None:
 
 
 def table(results: dict) -> str:
-    def mean(rows, f):
-        return statistics.mean(f(r) for r in rows)
-
     lines = [
         "# One surrogate, every model",
         "",
@@ -134,18 +160,24 @@ def table(results: dict) -> str:
         "χ\\* follows the preregistered rule (training accuracy within 0.01 of the reference). "
         "At the ceiling the surrogate is exact, so a χ\\* there means no compression was found.",
         "",
-        "| Model | Data | Quantum reference | χ=1 | χ=2 | Logistic regression | RBF SVM | χ\\* median | seeds below ceiling | ceiling |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Model | Data | Quantum reference | χ=1 | χ=2 | Logistic regression | RBF SVM "
+        "| χ\\* median | χ\\* per run | runs below ceiling | ceiling |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, r in results.items():
-        rows, ceil = r["seeds"], r["ceiling"]
-        stars = [x["chi_star"] for x in rows]
-        chi = lambda c: mean(rows, lambda x: x["chi"].get(c, x["chi"].get(str(c)))["test"])  # noqa: E731
-        lines.append(
-            f"| {name} | {r['data']} | {mean(rows, lambda x: x['reference']['test']):.3f} | {chi(1):.3f} | {chi(2):.3f} "
-            f"| {mean(rows, lambda x: x['logistic']['test']):.3f} | {mean(rows, lambda x: x['rbf_svm']['test']):.3f} "
-            f"| {statistics.median(stars):g} | {sum(s < ceil for s in stars)}/{len(stars)} | {ceil} |"
-        )
+        rows, ceiling = r["seeds"], r["ceiling"]
+        stars = sorted(x["chi_star"] for x in rows)
+        columns = [
+            [x["reference"]["test"] for x in rows],
+            [x["chi"][1]["test"] for x in rows],
+            [x["chi"][2]["test"] for x in rows],
+            [x["logistic"]["test"] for x in rows],
+            [x["rbf_svm"]["test"] for x in rows],
+        ]
+        cells = [name, r["data"], *(f"{statistics.mean(c):.3f}" for c in columns)]
+        cells += [f"{statistics.median(stars):g}", " ".join(map(str, stars))]
+        cells += [f"{sum(s < ceiling for s in stars)}/{len(stars)}", str(ceiling)]
+        lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 
 

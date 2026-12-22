@@ -2,6 +2,27 @@
 
 Living document — updated as real limitations are found, not written speculatively.
 
+## `GeneralSurrogate` (addendum 2, 2026-12-22)
+
+- **Small circuits only.** It holds the full 2^n state and then compresses it, so it measures
+  how much entanglement a circuit needs without being a fast simulator itself.
+- **The ceiling is low at 4 qubits.** χ can only be 1, 2 or 4 there, so "below the ceiling" is a
+  coarse statement. The scaling study is the better guide to how a circuit family behaves.
+- **One fixed qubit order.** Truncation follows the order `parse_qnode` picks. For circuits that
+  aren't chains, another order might need a smaller χ, so χ\* is an upper bound.
+- **Approximate gradients.** The kept Schmidt vectors are treated as constants. At the ceiling
+  the gradients are exact (tested against PennyLane's backprop).
+- **Distant gates are truncated once, after the gate.** `default.tensor` also truncates during
+  the swaps that bring the qubits together, so the two agree exactly on chains and only roughly
+  on other shapes.
+- **χ\* depends on training.** The QCNN with random weights needs χ = 2, but its trained copies
+  only catch up at 4 or 8. What a circuit can represent and what gradient descent finds at a
+  given χ are different questions; the battery measures the second.
+- **Model 6 has only two working parameters.** It ends in single-qubit rotations and measures
+  qubit 0, so the other six angles cannot change the output. It reaches 0.580 on Iris. Model 6b
+  has the entangling readout the paper describes and is the one to read.
+
+
 ## Fixed: `sweep_bond_dimension`'s "dequantized" check was a symmetric closeness band
 
 Found (and fixed) in Week 6 (NOTES_WEEK6.md) while running `TreeSurrogate` against

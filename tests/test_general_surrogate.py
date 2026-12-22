@@ -51,7 +51,10 @@ def test_truncation_matches_default_tensor(name, chi):
     f, n, shape = MODELS[name]
     w, x = _inputs(n, shape)
 
-    @qml.qnode(qml.device("default.tensor", wires=n, method="mps", max_bond_dim=chi), diff_method="parameter-shift")
+    @qml.qnode(
+        qml.device("default.tensor", wires=n, method="mps", max_bond_dim=chi),
+        diff_method="parameter-shift",
+    )
     def mps(w, x):
         return f(w, x), qml.expval(qml.Identity(0))
 
@@ -74,7 +77,9 @@ def test_gradient_matches_backprop_when_exact():
     w, x = _inputs(n, shape)
     w1, w2 = w.clone().requires_grad_(), w.clone().requires_grad_()
     GeneralSurrogate(f, n, max_useful_chi(n), w, x[0])(w1, x).sum().backward()
-    q = qml.QNode(f, qml.device("default.qubit", wires=n), interface="torch", diff_method="backprop")
+    q = qml.QNode(
+        f, qml.device("default.qubit", wires=n), interface="torch", diff_method="backprop"
+    )
     torch.stack([q(w2, xi) for xi in x]).sum().backward()
     torch.testing.assert_close(w1.grad, w2.grad, atol=1e-8, rtol=0)
 

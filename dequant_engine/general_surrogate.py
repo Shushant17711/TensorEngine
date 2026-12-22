@@ -87,7 +87,9 @@ class GeneralSurrogate:
             state = (m / torch.linalg.vector_norm(m, dim=(1, 2), keepdim=True)).reshape(shape)
         return state
 
-    def state(self, weights: torch.Tensor, x: torch.Tensor | None = None) -> tuple[torch.Tensor, object]:
+    def state(
+        self, weights: torch.Tensor, x: torch.Tensor | None = None
+    ) -> tuple[torch.Tensor, object]:
         if x is not None:
             x = torch.as_tensor(x)
             x = x.unsqueeze(0) if x.dim() == 1 else x
@@ -115,13 +117,23 @@ class GeneralSurrogate:
         single = x is None or torch.as_tensor(x).dim() == 1
         state, measurement = self.state(weights, x)
         obs = measurement.obs
-        rotated = self._apply(state, torch.as_tensor(obs.matrix()).to(torch.complex128), list(obs.wires))
+        rotated = self._apply(
+            state, torch.as_tensor(obs.matrix()).to(torch.complex128), list(obs.wires)
+        )
         value = (state.conj() * rotated).flatten(1).sum(1).real
         return value[0] if single else value
 
     # ---------------------------------------------------------------- training
 
-    def fit(self, weights_init, loss_fn, *, lr: float = 0.1, epochs: int = 50, optimizer_cls=torch.optim.Adam) -> dict:
+    def fit(
+        self,
+        weights_init,
+        loss_fn,
+        *,
+        lr: float = 0.1,
+        epochs: int = 50,
+        optimizer_cls=torch.optim.Adam,
+    ) -> dict:
         """Same contract as ``MPSSurrogate.fit``: the caller owns the loss."""
         weights = weights_init.clone().detach().requires_grad_(True)
         optimizer = optimizer_cls([weights], lr=lr)

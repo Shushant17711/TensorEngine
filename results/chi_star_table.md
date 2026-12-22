@@ -1,4 +1,8 @@
-# χ* summary table
+# χ* summary table (first round)
+
+> **Superseded by [battery.md](battery.md).** This table came from two different surrogates, small
+> samples and 2 or 3 runs per model. Kept as the record of the first round. The χ\* = 1 for
+> model 3 and χ\* = 2 for model 2 did not hold up.
 
 Aggregates `targets/*/sweep_results.md` across the battery. Updated as models are run —
 each row links to its model's own detailed result file rather than duplicating numbers
