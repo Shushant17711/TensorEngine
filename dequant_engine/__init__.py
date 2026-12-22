@@ -1,6 +1,6 @@
 """DequantEngine: automated tensor-network baseline generator for PennyLane QNNs.
 
-See README.md for the project spec and NOTES_WEEK1.md for the scope decision this package
+See PROJECT_BRIEF.md for the project spec and NOTES_WEEK1.md for the scope decision this package
 implements.
 """
 
