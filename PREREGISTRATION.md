@@ -82,3 +82,52 @@ than preregistering an aspirational list that then quietly shrinks under time pr
 later. Expanding it (toward the spec's 6-10) is a legitimate thing to do in a *later*,
 separately-dated preregistration addendum — never by editing this list after seeing
 results.
+
+---
+
+# Addendum 2 — a surrogate for every circuit shape
+
+**Committed: 2026-12-22, before any run described here.** The four entries above are unchanged.
+
+## Why
+
+Two of the six models had no result because no surrogate could represent them, and the two
+tree results used a surrogate that ignored the circuit's gates. `GeneralSurrogate`
+(`dequant_engine/general_surrogate.py`) runs any circuit's own gates and truncates to bond
+dimension χ after every entangling gate, so all six can now be measured the same way.
+
+Known when this was written: the surrogate's tests pass (it is exact at large χ and agrees
+with `default.tensor` on chains), and the earlier results for models 1 to 4. Nothing had been
+trained with it, and no scaling run had been made.
+
+## Battery (`scripts/run_battery.py`)
+
+- All six models, plus **6b**: the ZZ feature map with a trainable *entangling* circuit and a
+  parity readout, as in the paper. Model 6 as implemented here reads out one qubit after
+  single-qubit rotations, so only two of its eight parameters can affect the output.
+- Data: parity (1), Iris versicolor/virginica (3, 5, 6), breast cancer (2, 4). For 6b, the
+  paper's own construction: labels come from a random circuit of the same family, keeping
+  only points where its output exceeds 0.3 in size.
+- 10 seeds. Each seed draws its own train/test split and initial weights; the reference and
+  every χ start from the same weights and use the same optimiser and epochs.
+- **χ\* rule, unchanged:** the smallest χ whose training accuracy is no more than 0.01 below
+  the reference's. Reported as the median over seeds. Test accuracy is reported beside it.
+- The largest χ tried is the ceiling 2^(n/2), where the surrogate is exact. **χ\* at the
+  ceiling counts as "no compression found", never as dequantized.**
+- Classical controls on the same splits: logistic regression and an RBF support vector machine.
+
+## Scaling (`scripts/run_scaling.py`)
+
+Each circuit family with random weights and inputs at n = 4, 6, 8, 10, 12 (trees: 4, 8).
+Measured: the smallest χ whose truncated state has mean fidelity ≥ 0.99 with the exact state.
+
+## Predictions
+
+| # | Prediction |
+|---|---|
+| P1 | Chains (models 1, 3): the χ needed stays ≤ 4 at every n |
+| P2 | Trees (models 2, 4), now with their own gates: χ\* ≤ 2 on breast cancer |
+| P3 | ZZ feature map: the χ needed is at least half the ceiling at every n, so it grows exponentially |
+| P4 | Models 5 and 6 on Iris: χ\* ≤ 2, because the task is easy, not because the circuits are simple |
+| P5 | Model 6b on its own task: χ\* is at the ceiling (4) in most seeds |
+| P6 | Logistic regression matches or beats every quantum reference on Iris and breast cancer test accuracy |
